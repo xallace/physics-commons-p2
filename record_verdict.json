@@ -6,9 +6,11 @@
   "J_coarse": 0.25748061,
   "J_fine": 0.25747966,
   "error_estimate": 3.155726721789283e-07,
+  "error_estimate_note": "Richardson estimate |J_fine - J_coarse| / 3 of the time-step error of J_fine; a numerical estimate, not a rigorous error bound",
   "J_tot_fine": 0.7226863,
   "claimed_J": 0.25747934,
-  "record_J": 0.257479,
+  "record_J": 0.25747934,
+  "record_cutoff": 0.25737934,
   "beats_record": false,
   "runs": {
     "coarse": {
@@ -56,7 +58,7 @@
       "wall_impulse": 4.03218677,
       "ke_forward_end": 0.00012265,
       "max_rel_energy_drift": 1.3002215044632948e-06,
-      "runtime_s": 2.161
+      "runtime_s": 1.83
     },
     "fine": {
       "dt": 0.0025,
@@ -103,7 +105,7 @@
       "wall_impulse": 4.03220515,
       "ke_forward_end": 0.00012237,
       "max_rel_energy_drift": 3.304707343332325e-07,
-      "runtime_s": 4.455
+      "runtime_s": 3.591
     }
   }
 }

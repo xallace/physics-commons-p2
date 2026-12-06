@@ -35,8 +35,8 @@ python -I search/neigh_check.py search/search_result.json search/neighbour_step.
 - Surrogate: `search/batchsim.py`, the same model with dense incidence matrices, Δt = 0.01,
   t ≤ 25, discrete peak. It agrees with `check.py` to a few 10^-6.
 - The full single-swap neighbourhood of the first record (784 designs: 16 × 48 swaps plus 16
-  removals) contained 63 better designs, the best with J ≈ 0.26460 (surrogate). The first record was
-  therefore not a local optimum.
+  removals) contained 63 designs with a lower surrogate value, the best with J ≈ 0.26460 (surrogate).
+  The search therefore continued from the first record.
 - 256 simulated-annealing chains ran for 200 s on 8 processes (seeds 1000–1007, about 45 iterations
   per chain). The best design verified with `check.py` had J = 0.25910209.
 - Its neighbourhood contained 4 better designs. The best, J = 0.25751195, was verified with
@@ -63,14 +63,15 @@ python -I search/search2.py example_submission.json search/search2_result.json 5
   evaluations.
 - Neither round found anything better than that neighbour.
 - Steepest descent from it found no improving neighbour in the surrogate (0 of 784).
-- Certificate: the 40 best neighbours by surrogate value (which include every neighbour within 5·10^-5
-  of the design's own surrogate value) were re-evaluated with `check.py`. The best of them have
-  J = 0.25751195 and 0.25786082, so none is better. The design is a 1-swap local optimum.
+- Neighbourhood screen (key `certificate` in the result): the 40 best neighbours by surrogate value
+  (which include every neighbour within 5·10^-5 of the design's own surrogate value) were
+  re-evaluated with `check.py`. The best of them have J = 0.25751195 and 0.25786082, so none of the
+  40 is better. The other 744 neighbours have surrogate values only (see Revision 1).
 - 114,849 surrogate evaluations, 1,086 s.
 
 Result: J = 0.25747934, `check.py`-verified. That is the interim record with (3, 2) replaced by
 (4, 2), mirror-symmetric under b → 7 − b. The gain over the interim record (3.3·10^-5) is below the
-record margin of 10^-4, but this design is the certified local optimum asked for.
+record margin of 10^-4; this design is the end point of the descent and of the neighbourhood screen.
 
 ## Sources: what was opened (2026-12-06)
 
@@ -128,15 +129,60 @@ record margin of 10^-4, but this design is the certified local optimum asked for
 ## Final numbers (2026-12-06)
 
 ```console
-python -I check.py --selftest                   # 18/18 passed
+python -I check.py --selftest                   # 18/18 passed (19/19 since Revision 1)
 python -I check.py example_submission.json      # = record_verdict.json
 python -I compare.py                            # comparison.json, comparison.md
 ```
 
 - Record: 16 sites (0..6, 3), (0..6, 4), (4, 2), (4, 5).
-  - J = 0.25747934 (coarse 0.25748061, fine 0.25747966, error estimate 3.2·10^-7).
+  - J = 0.25747934 (coarse 0.25748061, fine 0.25747966, Richardson error estimate 3.2·10^-7).
   - Peak at t = 14.678 on rear row j = 4; J_tot = 0.722686.
   - The largest later wall episode has J = 0.0418 (t ≈ 36).
-- `record_J` in `check.py`: 0.257479.
+- `record_J` in `check.py`: 0.257479 (0.25747934 since Revision 1).
 - Comparison designs: unchanged from the first table, except V-wedge J_tot = 0.583017. The full
   crystal (64 sites, infeasible) has J = 0.22526174.
+
+## Revision 1 (2026-12-06, review on issue #260)
+
+The maintainer asked for four changes (comment 7452228993, `revision-1`):
+
+1. Replace the exact-checker wording with a definition of the pinned numerical score for record
+   submissions, and describe the reported error as a Richardson estimate.
+2. State that a lower bound or a global optimum for the continuous-time objective needs an
+   independently checkable proof, with rigorous error bounds for every numerical estimate used.
+3. Describe the neighbourhood result as a surrogate screen with 40 full checks.
+4. Use the same record value and precision in the statement and in the checker's cutoff.
+
+Changes:
+
+- `check.py`
+  - The docstring defines the pinned score: `benchmark_J` = round((4 J_fine − J_coarse)/3, 8).
+    It also says that `error_estimate` = |J_fine − J_coarse|/3 is a Richardson estimate, not a
+    rigorous bound, and that bounds and optimality proofs are not checked by `check.py`.
+  - `record_J` = 0.25747934 (was 0.257479). The claim check and the record rule now use the score
+    rounded to 8 decimals. A record needs `benchmark_J` ≤ `record_cutoff` = round(`record_J` − 10^-4, 8)
+    = 0.25737934.
+  - The verdict has two new fields, `record_cutoff` and `error_estimate_note`.
+  - New self-test 19 checks the cutoff at 8 decimals. The word "exact" was removed from the
+    force docstring and the scale-invariance test names.
+- `compare.py`: the table columns are now "Score (benchmark_J)" and "Richardson error est.", the
+  bare-wall row says "by definition", and the JSON key is `J_by_definition` (was `J_exact`). The
+  "|" in "|S|" is now escaped: before, GitHub did not render `comparison.md` as a table (the same
+  fault, `$|S|$` in a table cell, broke the table in the issue; it now uses `\vert`).
+- `README.md`, `search/search2.py` (docstring only) and this log: the neighbourhood result is
+  described as a surrogate screen of all 784 single-swap/removal neighbours with 40 full
+  `check.py` checks. The other 744 neighbours have surrogate values only (`search/gridsim.py`,
+  Δt = 0.01, t ≤ 25, no peak refinement), so no local optimality is claimed for the pinned score.
+  The full benchmark comparison of all 784 neighbours was not run.
+
+Checks:
+
+```console
+python -I check.py --selftest                   # 19/19 passed
+python -I check.py example_submission.json      # = record_verdict.json
+python -I compare.py                            # comparison.json, comparison.md
+```
+
+- Every score, J_coarse, J_fine, J_tot and error estimate in `record_verdict.json` and
+  `comparison.json` is the same as before. Only `record_J`, the two new fields and the run times
+  changed. For the record, `beats_record` is false: 0.25747934 > 0.25737934.

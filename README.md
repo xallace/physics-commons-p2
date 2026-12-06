@@ -21,30 +21,41 @@ python check.py --selftest
 python check.py example_submission.json
 ```
 
-The submission format is `{"instance": "P2-SQ9", "intruders": [[a, b], ...], "claimed_J": ...}`; `claimed_J` is optional. The checker validates the sites, integrates with velocity Verlet at Δt = 0.005 and 0.0025, refines the peak with a parabola and combines both runs by Richardson extrapolation. A design gets a benchmark value only if the two runs differ by at most 10⁻⁵; a claim must match it to within 10⁻⁵, and a new record must beat `record_J` by at least 10⁻⁴. The 18 self-tests cover the bare-wall peak, the pure-1D reduction of the empty lattice, mirror symmetry, Hertz scale invariance, an independent RK4 integrator, energy conservation, nine malformed submissions and one valid one.
+The submission format is `{"instance": "P2-SQ9", "intruders": [[a, b], ...], "claimed_J": ...}`; `claimed_J` is optional.
+
+**Pinned numerical score.** Record submissions are ranked by the score `benchmark_J` that `check.py` at the commit pinned in the issue computes. The checker validates the sites and integrates with velocity Verlet over t ∈ [0, 100] at Δt = 0.005 and 0.0025. In each run it refines the largest wall force with a parabola (J_coarse, J_fine). The score is the Richardson extrapolation (4 J_fine − J_coarse) / 3, rounded to 8 decimals. It approximates the continuous-time objective J(S); it is not J(S) itself.
+
+- A design is valid only if the two runs differ by at most 10⁻⁵, and a claim must match the score to within 10⁻⁵.
+- A new record needs `benchmark_J` ≤ `record_J` − 10⁻⁴, compared at 8 decimals. With `record_J` = 0.25747934 the cutoff is 0.25737934; the verdict reports it as `record_cutoff`.
+- `error_estimate` = |J_fine − J_coarse| / 3 is the Richardson estimate of the time-step error of J_fine. It assumes second-order convergence and is a numerical estimate, not a rigorous error bound.
+- `check.py` does not check lower bounds or optimality proofs. A lower bound or a global optimum for the continuous-time objective J(S) needs an independently checkable proof, with rigorous error bounds for every numerical estimate used in it.
+
+The 19 self-tests cover the bare-wall peak, the pure-1D reduction of the empty lattice, mirror symmetry, Hertz scale invariance, an independent RK4 integrator, energy conservation, nine malformed submissions, one valid one and the record cutoff at 8 decimals.
 
 ## Comparison values and record
 
 `python compare.py` evaluates all comparison designs with `check.py` (in parallel) and writes [`comparison.json`](comparison.json) and [`comparison.md`](comparison.md). The site lists of the designs are defined in `compare.py`.
 
-The record is J = **0.25747934** with 16 intruders ([`example_submission.json`](example_submission.json), full verdict in [`record_verdict.json`](record_verdict.json)): the two center rows of sites (b = 3, 4) for a = 0 … 6 plus the pair (4, 2), (4, 5). It is a **1-swap local optimum**. Every design that differs by one swap of an occupied with an empty site, or by one removal (784 neighbours), was screened with the surrogate. The 40 best of them were re-evaluated with `check.py`, and none is better.
+The record has the score **0.25747934** with 16 intruders ([`example_submission.json`](example_submission.json), full verdict in [`record_verdict.json`](record_verdict.json)): the two center rows of sites (b = 3, 4) for a = 0 … 6 plus the pair (4, 2), (4, 5).
+
+The neighbourhood result is a **surrogate screen of all 784 single-swap/removal neighbours with 40 full `check.py` checks**. The 784 designs that differ by one swap of an occupied with an empty site (16 × 48) or by one removal (16) were evaluated with the surrogate `search/gridsim.py` (Δt = 0.01, t ≤ 25, no peak refinement); none has a lower surrogate value. The 40 with the lowest surrogate values were re-evaluated with `check.py`; none has a lower score (lowest 0.25751195). The other 744 neighbours have surrogate values only, so this is not a numerical local-optimality claim for the pinned score.
 
 It was found on 2026-12-06 in two search runs, starting from an earlier record (J = 0.27565157). Details and commands are in [`log.md`](log.md).
 
 1. **Run 1:** `search/search.py` and `search/neigh_check.py`.
    - Surrogate: `search/batchsim.py`, Δt = 0.01, t ≤ 25.
-   - The single-swap neighbourhood of the start design contained 63 better designs, so the start design was not a local optimum.
+   - The single-swap neighbourhood of the start design contained 63 designs with a lower surrogate value.
    - Simulated annealing: 256 chains for 200 s, best J = 0.25910209.
    - One further neighbourhood step gave J = 0.25751195.
    - Results: [`search/search_result.json`](search/search_result.json), [`search/neighbour_step.json`](search/neighbour_step.json).
 2. **Run 2:** `search/search2.py`, about 18 min.
    - Surrogate: `search/gridsim.py`, the same model written on the lattice grid. At the same batch size it is about twice as fast and agrees with `batchsim.py` to 10⁻¹⁶.
    - Two simulated-annealing rounds: 256 chains, 540 s and 420 s.
-   - Then steepest descent and the 1-swap certificate. About 115,000 surrogate evaluations.
+   - Then steepest descent and the neighbourhood screen (784 neighbours in the surrogate, 40 with `check.py`). About 115,000 surrogate evaluations.
    - The annealing found nothing better than the one improving neighbour of the run-1 design. That neighbour is the record.
-   - Result: [`search/search2_result.json`](search/search2_result.json), with the certificate and the 40 `check.py` values. The pools after each round are in `search/search2_result.json.round*.json`.
+   - Result: [`search/search2_result.json`](search/search2_result.json), with the neighbourhood screen (key `certificate`) and the 40 `check.py` values. The pools after each round are in `search/search2_result.json.round*.json`.
 
-The annealing phases are budgeted in seconds, so they are not bit-exact on another machine. The neighbourhood steps and the certificate are deterministic. The record is a numerical benchmark and a local optimum, not a proof of global optimality.
+The annealing phases are budgeted in seconds, so they are not bit-exact on another machine. The neighbourhood steps and the screen are deterministic. The record is a pinned numerical score. Neither local nor global optimality is claimed.
 
 ## Files
 

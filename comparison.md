@@ -1,8 +1,10 @@
 # P2-SQ9 comparison designs (computed by compare.py with check.py)
 
-| Design | |S| | Benchmark J | J_tot (total wall) | Error est. |
+Score = pinned numerical score `benchmark_J` of check.py (Richardson extrapolation of the runs at dt = 0.005 and 0.0025, 8 decimals). Richardson error est. = |J_fine - J_coarse| / 3, a numerical estimate, not a rigorous error bound.
+
+| Design | \|S\| | Score (benchmark_J) | J_tot (total wall) | Richardson error est. |
 | --- | :---: | :---: | :---: | :---: |
-| Bare wall, no lattice | 0 | 1.00000000 | 1.000000 | exact |
+| Bare wall, no lattice | 0 | 1.00000000 | 1.000000 | by definition |
 | Empty lattice (pure 1D 9-bead chain) | 0 | 0.82666656 | 0.826667 | 8.7e-07 |
 | Single intruder (2, 3) | 1 | 0.75725990 | 0.757733 | 8.3e-07 |
 | Single front intruder (0, 3) | 1 | 0.75701411 | 0.757024 | 8.2e-07 |
@@ -14,4 +16,4 @@
 | Central 4 x 4 block (a, b in 2..5) | 16 | 0.41432109 | 0.663682 | 5.5e-07 |
 | Mid 2 rows flanking center (b = 3, 4) | 16 | 0.27814240 | 0.771717 | 1.3e-07 |
 | Record (example_submission.json) | 16 | 0.25747934 | 0.722686 | 3.2e-07 |
-| Full crystal, |S| = 64 (infeasible, reference only) | 64 | 0.22526174 | 0.725197 | 2.9e-07 |
+| Full crystal, \|S\| = 64 (infeasible, reference only) | 64 | 0.22526174 | 0.725197 | 2.9e-07 |

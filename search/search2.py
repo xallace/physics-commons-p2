@@ -1,19 +1,22 @@
 """Second search run for P2-SQ9 (|S| <= 16): continue from a start design and end in a
-certified 1-swap local optimum.
+design whose neighbourhood screen (surrogate for all neighbours, check.py for the 40
+best) finds nothing better. This is a screen, not a local-optimality proof: neighbours
+outside the re-checked set have surrogate values only.
 
 Round 1 and 2: simulated annealing, 8 workers x 32 chains (moves: swap with a random
                or an adjacent empty site, remove, add), surrogate gridsim.grid_J with
                dt = 0.01, T = 25. Round 2 restarts from the best designs of round 1.
 Descent:       steepest descent over the full neighbourhood (every swap of an occupied
                with an empty site, every removal, every addition if |S| < 16).
-Certificate:   the full neighbourhood of the final design is screened with the
-               surrogate; the 40 best neighbours and every neighbour within 5e-5 of the
+Screen:        (JSON key "certificate") the full neighbourhood of the final design is
+               screened with the surrogate; the 40 best neighbours and every neighbour
+               within 5e-5 of the
                design's own surrogate value are re-evaluated with check.py. If one of
                them is better according to check.py, the descent continues from it.
 
 Usage: python -I search/search2.py <start.json> <out.json> <seconds_round1> <seconds_round2>
 Budgets are wall-clock seconds, so rounds 1 and 2 are not bit-exact on another machine;
-descent and certificate are deterministic given their start.
+descent and screen are deterministic given their start.
 """
 import importlib.util
 import json

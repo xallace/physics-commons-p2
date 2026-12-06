@@ -99,26 +99,31 @@ def main():
 
     out = {
         "instance": "P2-SQ9",
-        "bare_wall": {"label": "Bare wall, no lattice", "J_exact": 1.0, "J_numerical": bare_wall_J()},
+        "bare_wall": {"label": "Bare wall, no lattice", "J_by_definition": 1.0, "J_numerical": bare_wall_J()},
         "designs": results,
     }
     with open(os.path.join(HERE, "comparison.json"), "w", encoding="utf-8") as fh:
         json.dump(out, fh, indent=1)
         fh.write("\n")
 
-    rows = ["| Design | |S| | Benchmark J | J_tot (total wall) | Error est. |",
+    # "|" inside a cell must be escaped, or GitHub does not render the table.
+    rows = ["| Design | \\|S\\| | Score (benchmark_J) | J_tot (total wall) | Richardson error est. |",
             "| --- | :---: | :---: | :---: | :---: |",
-            "| Bare wall, no lattice | 0 | 1.00000000 | 1.000000 | exact |"]
+            "| Bare wall, no lattice | 0 | 1.00000000 | 1.000000 | by definition |"]
     for r in sorted(results, key=lambda r: (not r["feasible"], -r["verdict"].get("benchmark_J", 9.0))):
         v = r["verdict"]
+        label = r["label"].replace("|", "\\|")
         if not v["valid"]:
-            rows.append("| %s | %d | invalid: %s | | |" % (r["label"], r["n_intruders"], v["error"]))
+            rows.append("| %s | %d | invalid: %s | | |" % (label, r["n_intruders"], v["error"].replace("|", "\\|")))
             continue
         rows.append("| %s | %d | %.8f | %.6f | %.1e |" % (
-            r["label"], r["n_intruders"], v["benchmark_J"], v["J_tot_fine"], v["error_estimate"]))
+            label, r["n_intruders"], v["benchmark_J"], v["J_tot_fine"], v["error_estimate"]))
     table = "\n".join(rows) + "\n"
     with open(os.path.join(HERE, "comparison.md"), "w", encoding="utf-8") as fh:
-        fh.write("# P2-SQ9 comparison designs (computed by compare.py with check.py)\n\n" + table)
+        fh.write("# P2-SQ9 comparison designs (computed by compare.py with check.py)\n\n"
+                 "Score = pinned numerical score `benchmark_J` of check.py (Richardson extrapolation of "
+                 "the runs at dt = 0.005 and 0.0025, 8 decimals). Richardson error est. = "
+                 "|J_fine - J_coarse| / 3, a numerical estimate, not a rigorous error bound.\n\n" + table)
     print("bare wall: J_numerical = %.9f" % out["bare_wall"]["J_numerical"])
     print(table)
 

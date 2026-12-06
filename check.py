@@ -16,7 +16,7 @@ Model (dimensionless, small-strain 2D Hertzian granular crystal Hamiltonian):
     precompression at t = 0.
   * Rigid flat back wall: touches all rear host spheres (M-1, j) along +x.
     Lateral boundaries are free (open).
-  * Contacts (small-strain central Hertzian law, exact Hertz scale invariance):
+  * Contacts (small-strain central Hertzian law):
     For each initial contact edge (p -> q) with unit normal n_pq,
       delta_pq = (u_p - u_q) . n_pq,   F_pq = kappa_pq * (delta_pq)_+^(3/2),
       kappa_pq = sqrt(r_p r_q / (r_p + r_q)),
@@ -28,6 +28,23 @@ Model (dimensionless, small-strain 2D Hertzian granular crystal Hamiltonian):
     Because the small-strain Hertzian lattice is homogeneous of degree 3/2 in u,
     J(S) is exactly independent of impact speed, Young's modulus, Poisson ratio,
     and material density.
+
+Pinned numerical score (used for record submissions):
+  This file, at the commit pinned in the issue, defines the score of a design.
+  J_coarse and J_fine are the largest single-sphere wall forces / F_ref of two
+  velocity-Verlet runs over [0, T_HORIZON] at dt_coarse = 0.005 and dt_fine = 0.0025,
+  each refined by a 3-point parabola around its discrete maximum. The score is
+      benchmark_J = round((4 * J_fine - J_coarse) / 3, 8)    (Richardson extrapolation).
+  It is a numerical approximation of the continuous-time objective J(S), not J(S).
+  A design is valid if it is feasible, |J_fine - J_coarse| <= 1e-5, and, if a claim is
+  given, |claimed_J - benchmark_J| <= 1e-5. It beats the record if
+      benchmark_J <= record_cutoff = round(record_J - 1e-4, 8),
+  with record_J given to 8 decimals as in the issue.
+  error_estimate = |J_fine - J_coarse| / 3 is the Richardson estimate of the time-step
+  error of J_fine. It assumes second-order convergence; it is a numerical estimate, not
+  a rigorous error bound for J(S). Lower bounds on min J(S) and global-optimality claims
+  are not checked here; they need an independently checkable proof with rigorous error
+  bounds for every numerical estimate used.
 
 Usage:
   python3 check.py submission.json    check a submission and print JSON verdict
@@ -61,14 +78,29 @@ INSTANCES = {
         "T_horizon": 100.0,
         "dt_coarse": 0.005,
         "dt_fine": 0.0025,
-        "record_J": 0.257479,
+        "record_J": 0.25747934,  # current record, 8 decimals, same value as in the issue
     }
 }
 
-TOL_CONV = 1e-5       # max |J(dt) - J(dt/2)| for an accepted benchmark value
+TOL_CONV = 1e-5       # max |J(dt) - J(dt/2)| for a valid score
 TOL_CLAIM = 1e-5      # max |claimed_J - benchmark_J|
 RECORD_MARGIN = 1e-4  # improvement required to beat record_J
+SCORE_DECIMALS = 8    # precision of benchmark_J, record_J and record_cutoff
 TOP_EPISODES = 5
+ERROR_ESTIMATE_NOTE = (
+    "Richardson estimate |J_fine - J_coarse| / 3 of the time-step error of J_fine; "
+    "a numerical estimate, not a rigorous error bound"
+)
+
+
+def record_cutoff(record_J):
+    """Largest score that beats record_J: record_J - RECORD_MARGIN at SCORE_DECIMALS."""
+    return round(record_J - RECORD_MARGIN, SCORE_DECIMALS)
+
+
+def beats_record(score, record_J):
+    """Record rule for the pinned score (both values at SCORE_DECIMALS)."""
+    return round(score, SCORE_DECIMALS) <= record_cutoff(record_J)
 
 
 def build_contact_graph(M, intruders):
@@ -132,7 +164,7 @@ def build_contact_graph(M, intruders):
 
 
 def compute_forces(u, p_arr, q_arr, nx_arr, ny_arr, k_arr, wall_ids, kappa_scale=1.0):
-    """Exact small-strain tensionless Hertzian contact forces on the contact graph."""
+    """Small-strain tensionless Hertzian contact forces on the contact graph."""
     delta = (u[p_arr, 0] - u[q_arr, 0]) * nx_arr + (u[p_arr, 1] - u[q_arr, 1]) * ny_arr
     active = delta > 0.0
 
@@ -387,32 +419,34 @@ def check_submission(obj):
             "runs": {"coarse": r_coarse, "fine": r_fine},
         }
 
-    j_rich = (4.0 * r_fine["J_max"] - r_coarse["J_max"]) / 3.0
-    err_est = diff / 3.0
+    # Pinned numerical score: Richardson extrapolation of the two runs, 8 decimals.
+    score = round((4.0 * r_fine["J_max"] - r_coarse["J_max"]) / 3.0, SCORE_DECIMALS)
+    err_est = diff / 3.0  # Richardson estimate of the time-step error of J_fine
 
-    if claimed_J is not None and abs(claimed_J - j_rich) > TOL_CLAIM:
+    if claimed_J is not None and abs(claimed_J - score) > TOL_CLAIM:
         return {
             "valid": False,
-            "error": f"claimed_J={claimed_J:.8f} disagrees with benchmark_J={j_rich:.8f} by {abs(claimed_J - j_rich):.3e} > {TOL_CLAIM:.1e}.",
+            "error": f"claimed_J={claimed_J:.8f} disagrees with benchmark_J={score:.8f} by {abs(claimed_J - score):.3e} > {TOL_CLAIM:.1e}.",
             "instance": inst_name,
             "n_intruders": len(intruders),
-            "benchmark_J": round(j_rich, 8),
+            "benchmark_J": score,
             "runs": {"coarse": r_coarse, "fine": r_fine},
         }
 
-    beats_record = j_rich <= inst["record_J"] - RECORD_MARGIN
     return {
         "valid": True,
         "instance": inst_name,
         "n_intruders": len(intruders),
-        "benchmark_J": round(j_rich, 8),
+        "benchmark_J": score,
         "J_coarse": round(r_coarse["J_max"], 8),
         "J_fine": round(r_fine["J_max"], 8),
         "error_estimate": err_est,
+        "error_estimate_note": ERROR_ESTIMATE_NOTE,
         "J_tot_fine": round(r_fine["J_tot"], 8),
         "claimed_J": claimed_J,
         "record_J": inst["record_J"],
-        "beats_record": beats_record,
+        "record_cutoff": record_cutoff(inst["record_J"]),
+        "beats_record": beats_record(score, inst["record_J"]),
         "runs": {"coarse": r_coarse, "fine": r_fine},
     }
 
@@ -488,11 +522,11 @@ def run_selftest():
     r_m = simulate_verlet(9, mirror, dt=0.005, T_horizon=30.0)
     ok("Mirror symmetry invariance (b -> 7-b) to 1e-12", abs(r_s["J_max"] - r_m["J_max"]) < 1e-12)
 
-    # 4. Exact Hertz scale invariance under v0 and kappa changes
+    # 4. Hertz scale invariance under v0 and kappa changes
     r_v = simulate_verlet(9, sample, dt=0.005 / (2.0 ** 0.2), T_horizon=30.0 / (2.0 ** 0.2), v0=2.0)
     r_k = simulate_verlet(9, sample, dt=0.005 / (3.0 ** 0.4), T_horizon=30.0 / (3.0 ** 0.4), kappa_scale=3.0)
-    ok("Exact Hertz velocity scale invariance to 1e-10", abs(r_s["J_max"] - r_v["J_max"]) < 1e-10, f"diff={abs(r_s['J_max']-r_v['J_max']):.2e}")
-    ok("Exact Hertz stiffness scale invariance to 1e-10", abs(r_s["J_max"] - r_k["J_max"]) < 1e-10, f"diff={abs(r_s['J_max']-r_k['J_max']):.2e}")
+    ok("Hertz velocity scale invariance to 1e-10", abs(r_s["J_max"] - r_v["J_max"]) < 1e-10, f"diff={abs(r_s['J_max']-r_v['J_max']):.2e}")
+    ok("Hertz stiffness scale invariance to 1e-10", abs(r_s["J_max"] - r_k["J_max"]) < 1e-10, f"diff={abs(r_s['J_max']-r_k['J_max']):.2e}")
 
     # 5. Independent RK4 cross-check on nontrivial 2D intruder pattern
     j_rk4 = _simulate_rk4_reference(9, sample, dt=0.005, T_horizon=30.0)
@@ -517,6 +551,19 @@ def run_selftest():
     # 7. Valid submission acceptance
     v_ok = check_submission({"instance": "P2-SQ9", "intruders": sample})
     ok("Accepts valid submission", v_ok["valid"] and v_ok["error_estimate"] < TOL_CONV)
+
+    # 8. Record cutoff: record_J has 8 decimals; a score exactly 1e-4 below it beats the
+    #    record, a score 1e-8 higher does not.
+    rec = INSTANCES["P2-SQ9"]["record_J"]
+    cut = record_cutoff(rec)
+    ok(
+        "Record cutoff = record_J - 1e-4 at 8 decimals",
+        rec == round(rec, SCORE_DECIMALS)
+        and beats_record(cut, rec)
+        and not beats_record(round(cut + 1e-8, SCORE_DECIMALS), rec)
+        and not beats_record(rec, rec),
+        f"record_J={rec!r}, cutoff={cut!r}",
+    )
 
     print(f"\nAll {passed} self-tests passed.")
 
