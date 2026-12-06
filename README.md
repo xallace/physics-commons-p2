@@ -27,12 +27,24 @@ The submission format is `{"instance": "P2-SQ9", "intruders": [[a, b], ...], "cl
 
 `python compare.py` evaluates all comparison designs with `check.py` (in parallel) and writes [`comparison.json`](comparison.json) and [`comparison.md`](comparison.md). The site lists of the designs are defined in `compare.py`.
 
-The record is J = **0.25751195** with 16 intruders ([`example_submission.json`](example_submission.json), full verdict in [`record_verdict.json`](record_verdict.json)). It was found on 2026-12-06 by a short local search, starting from an earlier record (J = 0.27565157):
+The record is J = **0.25747934** with 16 intruders ([`example_submission.json`](example_submission.json), full verdict in [`record_verdict.json`](record_verdict.json)): the two center rows of sites (b = 3, 4) for a = 0 … 6 plus the pair (4, 2), (4, 5). It is a **1-swap local optimum**. Every design that differs by one swap of an occupied with an empty site, or by one removal (784 neighbours), was screened with the surrogate. The 40 best of them were re-evaluated with `check.py`, and none is better.
 
-1. `search/search.py`: full single-swap neighbourhood of the start design (63 of 784 neighbours were better), then 256 simulated-annealing chains for 200 s on 8 processes, with a batched surrogate of the checker (`search/batchsim.py`, Δt = 0.01, t ≤ 25). Best verified result: J = 0.25910209 ([`search/search_result.json`](search/search_result.json)). The run was budgeted in seconds, so it is not bit-exact on another machine.
-2. `search/neigh_check.py`: full single-swap neighbourhood of that design; 4 of 784 neighbours were better, the best is the record ([`search/neighbour_step.json`](search/neighbour_step.json)). This step is deterministic.
+It was found on 2026-12-06 in two search runs, starting from an earlier record (J = 0.27565157). Details and commands are in [`log.md`](log.md).
 
-In total this was about 12,700 surrogate evaluations. The record is a numerical benchmark, not a proof of optimality, and better designs very likely exist.
+1. **Run 1:** `search/search.py` and `search/neigh_check.py`.
+   - Surrogate: `search/batchsim.py`, Δt = 0.01, t ≤ 25.
+   - The single-swap neighbourhood of the start design contained 63 better designs, so the start design was not a local optimum.
+   - Simulated annealing: 256 chains for 200 s, best J = 0.25910209.
+   - One further neighbourhood step gave J = 0.25751195.
+   - Results: [`search/search_result.json`](search/search_result.json), [`search/neighbour_step.json`](search/neighbour_step.json).
+2. **Run 2:** `search/search2.py`, about 18 min.
+   - Surrogate: `search/gridsim.py`, the same model written on the lattice grid. At the same batch size it is about twice as fast and agrees with `batchsim.py` to 10⁻¹⁶.
+   - Two simulated-annealing rounds: 256 chains, 540 s and 420 s.
+   - Then steepest descent and the 1-swap certificate. About 115,000 surrogate evaluations.
+   - The annealing found nothing better than the one improving neighbour of the run-1 design. That neighbour is the record.
+   - Result: [`search/search2_result.json`](search/search2_result.json), with the certificate and the 40 `check.py` values. The pools after each round are in `search/search2_result.json.round*.json`.
+
+The annealing phases are budgeted in seconds, so they are not bit-exact on another machine. The neighbourhood steps and the certificate are deterministic. The record is a numerical benchmark and a local optimum, not a proof of global optimality.
 
 ## Files
 
@@ -43,8 +55,21 @@ In total this was about 12,700 surrogate evaluations. The record is a numerical 
 | `record_verdict.json` | output of `python check.py example_submission.json` |
 | `compare.py` | reproduces the comparison values |
 | `comparison.json`, `comparison.md` | its output |
-| `search/` | search code and its results |
+| `search/` | search code (`batchsim.py`, `gridsim.py`, `search.py`, `neigh_check.py`, `search2.py`) and its results |
+| `log.md` | work log: checks, search runs, commands, sources opened, duplicate check |
+
+## Sources
+
+What was read of each source is noted in [`log.md`](log.md).
+
+- I. Szelengowicz, P. G. Kevrekidis, C. Daraio, *Wave propagation in square granular crystals with spherical interstitial intruders*, Phys. Rev. E 86, 061306 (2012). https://doi.org/10.1103/PhysRevE.86.061306
+- A. Leonard, C. Daraio, *Stress wave anisotropy in centered square highly nonlinear granular systems*, Phys. Rev. Lett. 108, 214301 (2012). https://doi.org/10.1103/PhysRevLett.108.214301
+- I. Szelengowicz, M. A. Hasan, Y. Starosvetsky, A. Vakakis, C. Daraio, *Energy equipartition in two-dimensional granular systems with spherical intruders*, Phys. Rev. E 87, 032204 (2013). https://doi.org/10.1103/PhysRevE.87.032204
+- I. Szelengowicz, *Analysis and optimization of stress wave propagation in two-dimensional granular crystals with defects*, Ph.D. thesis, California Institute of Technology (2013). https://doi.org/10.7907/te86-1a15
+- M. Á. Salazar de Troya, *Design optimization for 2-D granular media with dissipation*, M.S. thesis, University of Illinois at Urbana-Champaign (2015). https://hdl.handle.net/2142/78570
+- R. F. Waymel, *Wave management in 1D and 2D granular systems: designs for stress wave mitigation and control*, Ph.D. thesis, University of Illinois at Urbana-Champaign (2017). https://hdl.handle.net/2142/99492
+- M. Espinosa, E. P. Calius, A. J. Hall, G. Dodd, R. K. Das, *Pulse mitigation in ordered granular structures: from granular chains to granular networks*, Nonlinear Dyn. 112, 15671–15699 (2024). https://doi.org/10.1007/s11071-024-09853-9
 
 ## Credits
 
-Walter Lehn (independent researcher, GitHub `xallace`) is the proposer and the checker author. The problem design, checker and baseline values were prepared with the help of Gemini (Google); the comparison script, the search that found the current record and this repository with the help of Claude (Anthropic).
+Walter Lehn (independent researcher, GitHub `xallace`) is the proposer and the checker author. The problem design, checker and baseline values were prepared with the help of Gemini (Google); the source check, the comparison script, the searches that found the current record and this repository with the help of Claude (Anthropic).

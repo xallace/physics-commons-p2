@@ -61,7 +61,7 @@ INSTANCES = {
         "T_horizon": 100.0,
         "dt_coarse": 0.005,
         "dt_fine": 0.0025,
-        "record_J": 0.257512,
+        "record_J": 0.257479,
     }
 }
 

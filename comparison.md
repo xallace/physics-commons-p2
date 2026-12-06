@@ -13,5 +13,5 @@
 | Alternating 8-layer zigzag along center | 8 | 0.42485005 | 0.585870 | 5.4e-07 |
 | Central 4 x 4 block (a, b in 2..5) | 16 | 0.41432109 | 0.663682 | 5.5e-07 |
 | Mid 2 rows flanking center (b = 3, 4) | 16 | 0.27814240 | 0.771717 | 1.3e-07 |
-| Record (example_submission.json) | 16 | 0.25751195 | 0.723423 | 3.2e-07 |
+| Record (example_submission.json) | 16 | 0.25747934 | 0.722686 | 3.2e-07 |
 | Full crystal, |S| = 64 (infeasible, reference only) | 64 | 0.22526174 | 0.725197 | 2.9e-07 |
